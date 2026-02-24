@@ -150,19 +150,26 @@ class ClientAgent:
                     logger.info(f"Quarantined for deletion: {hint_path} -> {quarantined_path}")
                 else:
                     logger.error(f"Failed to quarantine for deletion: {hint_path}")
-                    details = 'failed to quarantine'
+                    # If quarantine fails (e.g., cross-drive), try to delete directly
+                    try:
+                        os.remove(hint_path)
+                        deleted = True
+                        deleted_path = hint_path
+                        details = 'deleted directly (quarantine failed)'
+                        logger.info(f"Deleted directly: {hint_path}")
+                    except Exception as e:
+                        logger.error(f"Failed to delete directly: {hint_path}: {e}")
+                        details = f'quarantine and direct delete failed: {e}'
             elif hint_path:
                 details = 'file not found at original path'
             else:
                 details = 'no path provided'
 
             # Then delete from quarantine if quarantined successfully
-            if quarantined_path:
+            if quarantined_path and not deleted:
                 deleted = self.quarantine.delete_quarantined(quarantined_path)
                 deleted_path = quarantined_path
                 details = 'quarantined and deleted' if deleted else 'quarantined but delete failed'
-            elif not details:
-                details = 'quarantine failed'
 
             reports.append({
                 'file_hash': file_hash,
